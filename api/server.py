@@ -20,6 +20,17 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
 
+@app.middleware("http")
+async def _no_stale_ui(request: Request, call_next):
+    """前端资源一律协商缓存：手机浏览器/内置 WebView 缓存 index.html 很激进，
+    旧页面会让布局修复看起来「没生效」。"""
+    resp = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.startswith(("/css/", "/js/", "/img/")):
+        resp.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+    return resp
+
+
 @app.on_event("startup")
 async def startup():
     scan_all()
