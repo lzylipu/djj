@@ -7,8 +7,9 @@
 <link rel="icon" type="image/x-icon" href="/img/favicon.ico">
 <meta name="referrer" content="never">
 <title>DJJ - 随机短视频</title>
-<link rel="stylesheet" href="/css/style.css">
-<script type="module" src="/js/glass-init.js"></script>
+<!-- ?v= 只是缓存击穿参数：反代/CDN 若缓存了旧 index.html，也不会把旧 css/js 一起端上来 -->
+<link rel="stylesheet" href="/css/style.css?v=2026-12-07-r3">
+<script type="module" src="/js/glass-init.js?v=2026-12-07-r3"></script>
 </head>
 <body>
 
@@ -97,69 +98,31 @@
 <!-- Sound hint -->
 <div class="sound-hint" id="soundHint">&#x1F50A; 点击页面开启声音</div>
 
-<!-- 布局开关 + 版本号：手机上万一又判成桌面端，点一下就切回来，也用来确认前端是不是新的 -->
-<div class="ui-meta" id="uiMeta">
-  <span class="ui-ver" id="uiVer">UI 2026-12-06</span>
-  <span class="ui-sep">·</span>
-  <span class="layout-switch" id="layoutSwitch" role="button" tabindex="0">切换布局</span>
-</div>
-
+<!-- 形态判定：只看长宽比（高 > 宽 = 竖屏 = 手机布局；宽 >= 高 = 桌面布局）。
+     不用 UA、不用触屏、不用宽度阈值——这三个在「电脑版网站」和反代场景下都会失灵。
+     调试入口：地址栏加 ?layout=mobile 或 ?layout=desktop（不写 localStorage，刷新即失效）。 -->
 <script>
 (function(){
-/* 形态判定（顺序：手动指定 > 媒体查询 > 移动 UA > 触屏）。
-   要点：
-   1. 阈值放到 1024 —— 手机内置浏览器开「电脑版」时布局视口常报 980，旧阈值 820 会判成桌面；
-   2. 认 (hover:none) and (pointer:coarse) —— 触屏设备即使视口很宽也走移动端；
-   3. 任何手机都能手动切：地址栏加 ?layout=mobile / ?layout=desktop，或用页面上的「桌面版/手机版」开关。
-   桌面真机（hover:hover 且窗口 >1024）不会被误伤。 */
-var MOBILE_MQ='(max-width: 1024px), (max-height: 520px) and (pointer: coarse), (hover: none) and (pointer: coarse)';
-function forcedLayout(){
-  try{
-    var m=/[?&]layout=(mobile|desktop)/.exec(location.search);
-    if(m){try{localStorage.setItem('djj_layout',m[1])}catch(e){}return m[1]}
-    return localStorage.getItem('djj_layout')||''
-  }catch(e){return ''}
-}
-function detectMobile(){
-  var f=forcedLayout();
-  if(f==='mobile')return true;
-  if(f==='desktop')return false;
-  try{if(window.matchMedia&&matchMedia(MOBILE_MQ).matches)return true}catch(e){}
-  var ua=navigator.userAgent||'';
-  if(/Android|iPhone|iPod|iPad|Mobile|HarmonyOS|UCWEB|MicroMessenger|VivoBrowser|HeyTapBrowser/i.test(ua))return true;
-  var touch=(navigator.maxTouchPoints||0)>0||('ontouchstart' in window);
-  return touch&&Math.min(innerWidth,(screen&&screen.width)||1e4)<=1366;
-}
-var isM=detectMobile();
+var forced='';
+try{var _lm=/[?&]layout=(mobile|desktop)/.exec(location.search);if(_lm)forced=_lm[1]}catch(e){}
+function portrait(){return window.innerHeight>window.innerWidth}
+var isM = forced==='mobile' ? true : (forced==='desktop' ? false : portrait());
+
 var mE=document.getElementById('mobileLayout'),pE=document.getElementById('pcLayout');
 document.body.classList.toggle('mobile-mode',isM);
 document.body.classList.toggle('desktop-mode',!isM);
 if(mE)mE.setAttribute('aria-hidden',isM?'false':'true');
 if(pE)pE.setAttribute('aria-hidden',isM?'true':'false');
-function switchLayout(mode){
-  try{localStorage.setItem('djj_layout',mode)}catch(e){}
-  try{var u=new URL(location.href);u.searchParams.set('layout',mode);location.replace(u.toString());return}catch(e){}
-  location.href=location.pathname+'?layout='+mode;
-}
-(function(){
-  var b=document.getElementById('layoutSwitch');
-  if(!b)return;
-  b.textContent=isM?'桌面版':'手机版';
-  b.addEventListener('click',function(e){
-    e.preventDefault();e.stopPropagation();
-    switchLayout(isM?'desktop':'mobile');
-  });
-})();
 
-/* 转屏/窗口跨越阈值时整页重载——两套布局的播放器/手势只绑定一次，热切换会留下半套监听。
-   手机上地址栏收起也会触发 resize，但判定值不变，不会重载。 */
+/* 转屏/改窗口比例时整页重载——两套布局的播放器与手势只绑定一次，热切换会留下半套监听。
+   手机上地址栏收起也会触发 resize，但长宽比方向没变，不会重载。 */
 (function(){
   var t=null;
   addEventListener('resize',function(){
     clearTimeout(t);
     t=setTimeout(function(){
-      if(!forcedLayout()&&detectMobile()!==isM)location.reload();
-    },250);
+      if(!forced&&portrait()!==isM)location.reload();
+    },200);
   });
 })();
 

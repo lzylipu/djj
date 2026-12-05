@@ -19,6 +19,9 @@ app = FastAPI(title="DJJ", docs_url=None, redoc_url=None)
 WEB_DIR = Path(__file__).parent.parent / "web"
 http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
+# 前端构件的版本标记：反代后面「到底是新页面还是旧页面」用这一个值就能判定。
+UI_BUILD = "2026-12-07-r3"
+
 
 @app.middleware("http")
 async def _no_stale_ui(request: Request, call_next):
@@ -28,7 +31,34 @@ async def _no_stale_ui(request: Request, call_next):
     p = request.url.path
     if p == "/" or p.startswith(("/css/", "/js/", "/img/")):
         resp.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+        resp.headers["X-DJJ-Build"] = UI_BUILD
     return resp
+
+
+@app.get("/__diag")
+async def diag(request: Request):
+    """反代排障用：原样吐出本次请求收到的头部，以及静态目录挂载情况。
+
+    直接访问 IP:端口 和通过域名反代各打开一次，对比输出即可定位
+    「反代改了 Host / 剥了路径前缀 / 没转发资源」中的哪一种。
+    """
+    hdrs = {k.lower(): v for k, v in request.headers.items()}
+    keep = {k: hdrs.get(k) for k in (
+        "host", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-for",
+        "x-forwarded-prefix", "x-real-ip", "x-original-uri", "referer",
+        "user-agent", "accept-language",
+    ) if hdrs.get(k)}
+    subs = {s: (WEB_DIR / s).is_dir() for s in ("css", "img", "js")}
+    return JSONResponse({
+        "build": UI_BUILD,
+        "path": request.url.path,
+        "query": str(request.url.query),
+        "client": request.client.host if request.client else None,
+        "scheme": request.url.scheme,
+        "headers": keep,
+        "static_dirs": subs,
+        "web_dir": str(WEB_DIR),
+    })
 
 
 @app.on_event("startup")

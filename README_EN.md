@@ -39,17 +39,28 @@ The finish is **WebGL refraction** (`web/js/liquidglass.js`, vendored, no third-
 
 ### Desktop / mobile layout 📐
 
-Form is decided by **viewport, pointer type and UA**, and the layout is **mobile-first**:
+Form depends on the **window aspect ratio only** — one rule:
 
-| Rule | Meaning |
-|------|---------|
-| `(max-width: 820px)` | Narrow screen, primary signal |
-| `(max-height: 520px) and (pointer: coarse)` | Phone landscape (CSS width 840–932 px; a width-only rule misreads it as desktop) |
-| Mobile UA / touch with longest edge ≤ 1024 | Fallback so in-app browsers reporting a 980 px viewport still get the mobile layout |
+| Condition | Layout |
+|-----------|--------|
+| height > width (portrait) | Mobile |
+| width ≥ height (landscape / square / desktop window) | Desktop |
 
-- JS only writes `body.mobile-mode` / `body.desktop-mode`; CSS and the glass bootstrap read the same class instead of each computing its own answer
-- Crossing the threshold (window drag / rotation) triggers a **full reload** — the two layouts bind their players and gestures once, and hot-swapping leaves half a set of listeners behind
+- No UA sniffing, no touch detection, no width thresholds — all three break under "request desktop site" and behind reverse proxies
+- JS writes only `body.mobile-mode` / `body.desktop-mode`; CSS and the glass bootstrap read the same class
+- When the ratio flips (rotation / dragging the window taller) the page does a **full reload** — the two layouts bind their players and gestures once, and hot-swapping leaves half a set of listeners behind. A mobile address bar collapsing does not flip the ratio, so it does not reload
 - The mobile button column, clock and hint row all use `env(safe-area-inset-*)` to clear the notch and gesture bar
+- Debugging: append `?layout=mobile` or `?layout=desktop` to force one layout for that load. Nothing is persisted, a refresh restores normal behaviour
+
+### Reverse-proxy diagnostics 🔍
+
+`GET /__diag` echoes the headers this request actually arrived with (`host`, `x-forwarded-*`, `x-real-ip`) plus the static-directory mount state. Compare one hit over `IP:port` with one over the domain:
+
+- `host` is some other hostname over the domain → the proxy is not preserving Host
+- A static directory reports `false` → `web/css|img|js` is missing inside the container
+- The page renders but assets 404 → the proxy is configured with a path prefix or subdirectory
+
+`/`, `/css/`, `/js/`, `/img/` always return `Cache-Control: no-cache` and an `X-DJJ-Build` header, and the css/js references in `index.html` carry a `?v=` cache-buster so a proxy caching an old page cannot drag old assets along with it.
 
 ---
 

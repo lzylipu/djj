@@ -131,17 +131,10 @@ body.desktop-mode .pc-layout{display:block}
 }
 
 /* ======================================== */
-/* ===== 布局开关 + 版本号（手动兜底） ===== */
+/* ===== 两套布局互斥：以 body class 为准 ===== */
 /* ======================================== */
-.ui-meta{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));
-  z-index:20;display:flex;align-items:center;gap:6px;font-size:11px;line-height:1;
-  color:rgba(255,255,255,.45);text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
-.ui-meta .ui-sep{opacity:.6}
-.ui-meta .layout-switch{pointer-events:auto;cursor:pointer;padding:4px 9px;border-radius:99px;
-  border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.30);color:rgba(255,255,255,.78);
-  user-select:none;-webkit-user-select:none;transition:background .18s}
-.ui-meta .layout-switch:active{background:rgba(255,255,255,.20)}
-/* 手动指定时，即使媒体查询另有结论也以 body class 为准 */
+/* 判定只看长宽比，class 由 index.html 顶部脚本写入；这里做最终的显隐收口，
+   保证任何浏览器/反代环境下两套 DOM 不会同时出现。 */
 body.mobile-mode .pc-layout{display:none}
 body.mobile-mode .mobile-layout{display:block}
 body.mobile-mode #playerPC{display:none}
