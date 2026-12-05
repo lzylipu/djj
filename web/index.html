@@ -8,15 +8,26 @@
 <meta name="referrer" content="never">
 <title>DJJ - 随机短视频</title>
 <link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/glass-init.js"></script>
 </head>
 <body>
+
+<!-- 液态玻璃舞台：壁纸 + 两个播放器 + 各块玻璃透镜。DOM 只负责排版，材质由 WebGL 画 -->
+<div class="lg-root" id="lgRoot">
+  <img class="lg-wall" id="lgWall" src="/img/bg-glass.jpg" alt="">
+  <video id="playerM" autoplay preload playsinline controlslist="nodownload"
+         x5-video-player-type="h5" x5-video-player-fullscreen="true"
+         x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
+  <video id="playerPC" autoplay preload playsinline controlslist="nodownload"
+         x5-video-player-type="h5" x5-video-player-fullscreen="true"
+         x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
+  <div class="lg-layer" id="lgPanel"></div>
+  <div class="lg-layer" id="lgFav"></div>
+</div>
 
 <!-- Mobile -->
 <div class="mobile-layout" id="mobileLayout">
   <div class="video-wrap">
-    <video id="playerM" autoplay preload playsinline controlslist="nodownload"
-           x5-video-player-type="h5" x5-video-player-fullscreen="true"
-           x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
     <div class="video-info" id="textsM">
       <span class="vid-name" id="vidNameM">@DJJ</span>
       <span class="vid-status" id="vidStatusM">...</span>
@@ -39,9 +50,6 @@
 <!-- PC: video maximized left + compact right panel -->
 <div class="pc-layout" id="pcLayout">
   <div class="pc-video-area">
-    <video id="playerPC" autoplay preload playsinline controlslist="nodownload"
-           x5-video-player-type="h5" x5-video-player-fullscreen="true"
-           x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
     <div class="pc-video-info">
       <span class="pc-vid-name" id="vidNamePC">@DJJ</span>
       <span class="pc-vid-status" id="vidStatusPC">...</span>
@@ -59,9 +67,9 @@
     </div>
 
     <div class="pc-ctrl">
-      <button class="pc-btn red" id="btnPassPC">PASS 换一个</button>
-      <button class="pc-btn purple" id="btnModePC">单视频循环</button>
-      <button class="pc-btn blue" id="btnSourcePC">换源【全部】</button>
+      <button class="pc-btn" id="btnPassPC">PASS 换一个</button>
+      <button class="pc-btn" id="btnModePC">单视频循环</button>
+      <button class="pc-btn" id="btnSourcePC">换源【全部】</button>
     </div>
 
     <div class="pc-fav-row">
@@ -91,10 +99,24 @@
 
 <script>
 (function(){
-var isM=/Android|iPhone|iPod|iPad|Mobile|UCWEB/i.test(navigator.userAgent);
+var isM=(function(){var w=innerWidth,h=innerHeight;return w<=820||(h>w&&w<1000)})();
 var mE=document.getElementById('mobileLayout'),pE=document.getElementById('pcLayout');
 if(isM){pE.style.display='none';document.body.classList.add('mobile-mode')}
 else{mE.style.display='none'}
+
+/* 形态由屏幕尺寸决定（不看 UA）：竖屏或窄屏走移动端。
+   浏览器窗口被拖窄、手机转屏、DevTools 切设备跨过阈值时整页重载——
+   两套布局的播放器/手势只绑定一次，热切换会留下半套监听。 */
+(function(){
+  var t=null;
+  addEventListener('resize',function(){
+    clearTimeout(t);
+    t=setTimeout(function(){
+      var w=innerWidth,h=innerHeight,m=w<=820||(h>w&&w<1000);
+      if(m!==isM)location.reload();
+    },220);
+  });
+})();
 
 var player=isM?document.getElementById('playerM'):document.getElementById('playerPC');
 var vidN=isM?document.getElementById('vidNameM'):document.getElementById('vidNamePC');
@@ -216,6 +238,7 @@ function showFav(){
       document.getElementById('favPanel').classList.remove('open')
     })})}
   document.getElementById('favPanel').classList.add('open')
+  var pn=document.querySelector('.pc-right-panel');if(pn)pn.classList.add('dim')
 }
 
 /* events */
@@ -227,7 +250,8 @@ player.addEventListener('error',function(){if(vidS)vidS.textContent='视频加�
 ['btnSourceM','btnSourcePC'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('click',toggleSource)});
 ['btnLoveM','btnLovePC'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('click',toggleLove)});
 var fb=document.getElementById('btnFavPC');if(fb)fb.addEventListener('click',showFav);
-var fc=document.getElementById('favClose');if(fc)fc.addEventListener('click',function(){document.getElementById('favPanel').classList.remove('open')});
+function closeFav(){document.getElementById('favPanel').classList.remove('open');var pn=document.querySelector('.pc-right-panel');if(pn)pn.classList.remove('dim')}
+var fc=document.getElementById('favClose');if(fc)fc.addEventListener('click',closeFav);
 
 /* mobile long-press love = fav panel */
 (function(){var a=null,b=document.getElementById('btnLoveM');if(b){
