@@ -26,6 +26,33 @@
 
 ---
 
+## 🎨 UI & Responsive
+
+### Liquid-glass stage 🧊
+
+The finish is **WebGL refraction** (`web/js/liquidglass.js`, vendored, no third-party runtime dependency) rather than a CSS blur:
+
+- The stage has three layers: `#lgWall` (a real image) at the bottom, the video above it, and glass layers laid over each control using its measured DOM rect
+- **Desktop**: the video occupies the left `calc(100% - 280px)` and the 248 px glass panel sits on the wallpaper — the player must reserve that width, otherwise the lens samples pure black and turns into a grey slab
+- The panel, the favourites drawer and the three primary buttons each get their own lens; opening the drawer fades the panel and removes its lenses so two translucent layers never bleed text into each other
+- **Mobile**: no full-width plate — only the PASS / loop / source buttons get small lenses; the video fills the screen with `object-fit: cover` and the wallpaper is hidden
+
+### Desktop / mobile layout 📐
+
+Form is decided by **viewport, pointer type and UA**, and the layout is **mobile-first**:
+
+| Rule | Meaning |
+|------|---------|
+| `(max-width: 820px)` | Narrow screen, primary signal |
+| `(max-height: 520px) and (pointer: coarse)` | Phone landscape (CSS width 840–932 px; a width-only rule misreads it as desktop) |
+| Mobile UA / touch with longest edge ≤ 1024 | Fallback so in-app browsers reporting a 980 px viewport still get the mobile layout |
+
+- JS only writes `body.mobile-mode` / `body.desktop-mode`; CSS and the glass bootstrap read the same class instead of each computing its own answer
+- Crossing the threshold (window drag / rotation) triggers a **full reload** — the two layouts bind their players and gestures once, and hot-swapping leaves half a set of listeners behind
+- The mobile button column, clock and hint row all use `env(safe-area-inset-*)` to clear the notch and gesture bar
+
+---
+
 ## 🚀 Quick Start
 
 ```bash

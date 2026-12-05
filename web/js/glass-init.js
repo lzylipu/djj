@@ -17,8 +17,8 @@ import { LiquidGlass } from "./liquidglass.js";
   if (!root) return;
 
   const E = (id) => document.getElementById(id);
-  const isMobile = document.body.classList.contains("mobile-mode") ||
-    (function () { const w = innerWidth, h = innerHeight; return w <= 820 || (h > w && w < 1000); })();
+  // 形态只认 index.html 判定后写在 body 上的 class，避免两处规则各算一套
+  const isMobile = document.body.classList.contains("mobile-mode");
 
   // ── 材质参数 ────────────────────────────────────────────────────────────────
   const CFG = {

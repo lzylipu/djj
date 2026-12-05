@@ -5,13 +5,16 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07080c;color:#fff;f
 /* === 液态玻璃舞台（材质由 WebGL 画，DOM 只排版） === */
 .lg-root{position:fixed;inset:0;z-index:0;overflow:hidden;background:#07080c;pointer-events:none}
 .lg-wall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* 手机不需要壁纸：视频 cover 铺满；视频没加载/加载失败时露出的是深色底，而不是一大片浅色留白 */
+body.mobile-mode .lg-wall{display:none}
 .lg-layer{position:absolute;z-index:3;clip-path:inset(0)}
-/* 播放器：桌面占左侧（右侧给玻璃面板留 264），手机铺满 */
-.lg-root video{position:absolute;object-fit:contain;display:block;pointer-events:auto;background:transparent}
-#playerPC{left:0;top:0;width:calc(100% - 280px);height:100%}
-#playerM{display:none;left:0;top:0;width:100%;height:100%}
-body.mobile-mode #playerPC{display:none}
-body.mobile-mode #playerM{display:block;background:transparent}
+/* 播放器：桌面占左侧（右侧给玻璃面板留 280），手机铺满。
+   默认 = 手机；只有 body.desktop-mode 才升到桌面布局（JS 或 UA 判定失手也不会把手机挤成桌面）。 */
+.lg-root video{position:absolute;display:block;pointer-events:auto;background:#07080c;object-fit:contain}
+#playerM{left:0;top:0;width:100%;height:100%;object-fit:cover}
+#playerPC{left:0;top:0;width:calc(100% - 280px);height:100%;display:none}
+body.desktop-mode #playerPC{display:block}
+body.desktop-mode #playerM{display:none}
 
 /* === Toast === */
 .toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(14,15,20,.86);border:1px solid rgba(255,255,255,.12);color:#fff;padding:9px 22px;border-radius:99px;font-size:14px;z-index:9999;pointer-events:none;animation:toastIn .3s}
@@ -32,7 +35,8 @@ body.mobile-mode #playerM{display:block;background:transparent}
 /* ======================================== */
 /* ============ MOBILE LAYOUT ============ */
 /* ======================================== */
-.mobile-layout{position:fixed;inset:0;z-index:10;pointer-events:none}
+.mobile-layout{position:fixed;inset:0;z-index:10;pointer-events:none;display:block}
+body.desktop-mode .mobile-layout{display:none}
 .mobile-layout .video-wrap{position:relative;width:100%;height:100%}
 
 .mobile-layout .video-info{position:absolute;bottom:76px;left:14px;right:70px;z-index:10}
@@ -40,21 +44,22 @@ body.mobile-mode #playerM{display:block;background:transparent}
 .vid-status{display:block;font-size:12px;color:rgba(255,255,255,.62);text-shadow:0 1px 4px rgba(0,0,0,.5)}
 
 /* 右侧功能列：不再有整块底板，只有 PASS/循环/全部 三颗按钮各自一颗透镜 */
-.mobile-controls{position:absolute;top:50%;right:12px;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:16px;z-index:10;pointer-events:auto}
+.mobile-controls{position:absolute;top:50%;right:calc(12px + env(safe-area-inset-right,0px));transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:16px;z-index:10;pointer-events:auto}
 .mc-btn{background:rgba(255,255,255,.05);border:none;color:#fff;padding:8px 12px;border-radius:10px;font-size:12px;cursor:pointer;min-width:52px;text-align:center;transition:background .18s,transform .12s;text-shadow:0 1px 3px rgba(0,0,0,.55)}
 .mc-btn:active{background:rgba(255,255,255,.10);transform:scale(.95)}
 .mc-btn-accent{color:#fff;font-weight:600;background:rgba(255,255,255,.08)}
 .mc-love{width:32px;height:32px;cursor:pointer;filter:drop-shadow(0 0 4px rgba(255,64,64,.5))}
 
-.mobile-clock{position:absolute;top:10px;left:14px;font-size:12px;color:rgba(255,255,255,.62);text-shadow:0 1px 4px rgba(0,0,0,.6);z-index:10;font-variant-numeric:tabular-nums;pointer-events:none}
-.mobile-hints{position:absolute;bottom:132px;left:0;right:0;text-align:center;font-size:11px;color:rgba(255,255,255,.4);z-index:10;transition:opacity .5s;pointer-events:none}
+.mobile-clock{position:absolute;top:10px;left:calc(14px + env(safe-area-inset-left,0px));font-size:12px;color:rgba(255,255,255,.62);text-shadow:0 1px 4px rgba(0,0,0,.6);z-index:10;font-variant-numeric:tabular-nums;pointer-events:none}
+.mobile-hints{position:absolute;bottom:calc(132px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:11px;color:rgba(255,255,255,.4);z-index:10;transition:opacity .5s;pointer-events:none}
 .mobile-hints.hidden{opacity:0;pointer-events:none}
 .mobile-hints span{margin:3px 6px;display:inline-block}
 
 /* ======================================== */
 /* ============== PC LAYOUT ============== */
 /* ======================================== */
-.pc-layout{position:fixed;inset:0;z-index:10;pointer-events:none}
+.pc-layout{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+body.desktop-mode .pc-layout{display:block}
 
 /* 左侧信息层（视频本体在 .lg-root 里，这里只压文字） */
 .pc-video-area{position:absolute;left:0;top:0;width:calc(100% - 280px);height:100%;overflow:hidden}
@@ -120,7 +125,7 @@ body.mobile-mode #playerM{display:block;background:transparent}
 .pc-disclaimer{margin-top:auto;font-size:11px;color:rgba(11,14,20,.40);text-align:center;line-height:1.5}
 
 @media(max-width:900px){
-  #playerPC{width:100%}
-  .pc-right-panel{width:230px}
-  .pc-video-area{width:100%}
+  body.desktop-mode .pc-right-panel{width:230px}
+  body.desktop-mode #playerPC{width:calc(100% - 262px)}
+  body.desktop-mode .pc-video-area{width:calc(100% - 262px)}
 }

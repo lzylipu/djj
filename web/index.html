@@ -17,10 +17,10 @@
   <img class="lg-wall" id="lgWall" src="/img/bg-glass.jpg" alt="">
   <video id="playerM" autoplay preload playsinline controlslist="nodownload"
          x5-video-player-type="h5" x5-video-player-fullscreen="true"
-         x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
+         x5-video-ignore-metadata="true"></video>
   <video id="playerPC" autoplay preload playsinline controlslist="nodownload"
          x5-video-player-type="h5" x5-video-player-fullscreen="true"
-         x5-video-ignore-metadata="true" poster="/img/bg.gif"></video>
+         x5-video-ignore-metadata="true"></video>
   <div class="lg-layer" id="lgPanel"></div>
   <div class="lg-layer" id="lgFav"></div>
 </div>
@@ -99,22 +99,34 @@
 
 <script>
 (function(){
-var isM=(function(){var w=innerWidth,h=innerHeight;return w<=820||(h>w&&w<1000)})();
+/* 形态判定：窄屏 / 触屏横屏（矮视口+粗指针）/ 移动 UA。规则与 style.css 的媒体查询保持一致。
+   之前只看 innerWidth：手机横屏 852px > 820 就被当成电脑端（右侧挤一条 248px 面板、视频只剩一条）。
+   现在补上 iKuaiView 同样的 `(max-height:520px) and (pointer:coarse)`，再加 UA / 触屏兜底，
+   即使某些内置浏览器把视口报成 980 宽也不会掉回桌面布局。 */
+var MOBILE_MQ='(max-width: 820px), (max-height: 520px) and (pointer: coarse)';
+function detectMobile(){
+  try{if(window.matchMedia&&matchMedia(MOBILE_MQ).matches)return true}catch(e){}
+  var ua=navigator.userAgent||'';
+  if(/Android|iPhone|iPod|iPad|Mobile|HarmonyOS|UCWEB|MicroMessenger|VivoBrowser|HeyTapBrowser/i.test(ua))return true;
+  var touch=(navigator.maxTouchPoints||0)>0||('ontouchstart' in window);
+  return touch&&Math.min(innerWidth,(screen&&screen.width)||1e4)<=1024;
+}
+var isM=detectMobile();
 var mE=document.getElementById('mobileLayout'),pE=document.getElementById('pcLayout');
-if(isM){pE.style.display='none';document.body.classList.add('mobile-mode')}
-else{mE.style.display='none'}
+document.body.classList.toggle('mobile-mode',isM);
+document.body.classList.toggle('desktop-mode',!isM);
+if(mE)mE.setAttribute('aria-hidden',isM?'false':'true');
+if(pE)pE.setAttribute('aria-hidden',isM?'true':'false');
 
-/* 形态由屏幕尺寸决定（不看 UA）：竖屏或窄屏走移动端。
-   浏览器窗口被拖窄、手机转屏、DevTools 切设备跨过阈值时整页重载——
-   两套布局的播放器/手势只绑定一次，热切换会留下半套监听。 */
+/* 转屏/窗口跨越阈值时整页重载——两套布局的播放器/手势只绑定一次，热切换会留下半套监听。
+   手机上地址栏收起也会触发 resize，但判定值不变，不会重载。 */
 (function(){
   var t=null;
   addEventListener('resize',function(){
     clearTimeout(t);
     t=setTimeout(function(){
-      var w=innerWidth,h=innerHeight,m=w<=820||(h>w&&w<1000);
-      if(m!==isM)location.reload();
-    },220);
+      if(detectMobile()!==isM)location.reload();
+    },250);
   });
 })();
 

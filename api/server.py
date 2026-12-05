@@ -497,7 +497,7 @@ async def index():
     return (WEB_DIR / "index.html").read_text(encoding="utf-8")
 
 
-if (WEB_DIR / "css").exists():
-    app.mount("/css", StaticFiles(directory=str(WEB_DIR / "css")), name="css")
-if (WEB_DIR / "img").exists():
-    app.mount("/img", StaticFiles(directory=str(WEB_DIR / "img")), name="img")
+for _sub in ("css", "img", "js"):
+    _dir = WEB_DIR / _sub
+    if _dir.exists():
+        app.mount(f"/{_sub}", StaticFiles(directory=str(_dir)), name=_sub)
