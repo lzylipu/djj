@@ -1,6 +1,11 @@
-import time
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
+
+_TMP = tempfile.mkdtemp(prefix="test_data_")
+os.environ.setdefault("DJJ_DATA", _TMP)
+os.environ.setdefault("BTV_DATA", _TMP)
 
 from api import auth
 
@@ -19,11 +24,9 @@ class TestAuthTokens(unittest.TestCase):
             self.assertEqual(auth.resolve_token(tok), "/media/a.mp4")
             self.assertFalse(auth.is_remote_token(tok))
 
-        # Before TTL expires, resolve touches and keeps token alive
         with patch.object(auth, "_now", return_value=t0 + auth.TOKEN_TTL - 10):
             self.assertEqual(auth.resolve_token(tok), "/media/a.mp4")
 
-        # After TTL expires without touch, resolve returns None and drops token
         with patch.object(auth, "_now", return_value=t0 + 2 * auth.TOKEN_TTL + 10):
             self.assertIsNone(auth.resolve_token(tok))
             self.assertNotIn(tok, auth._token_map)
