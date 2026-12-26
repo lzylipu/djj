@@ -488,6 +488,8 @@ async def api_sources():
 
 def _check_admin(request: Request):
     """校验 X-DJJ-Secret 头是否匹配 server.secret;不匹配返回 False"""
+    if CFG.get("api_secret_generated"):
+        return False  # 默认/示例值不开放管理
     expected = str(CFG.get("api_secret", ""))
     if not expected or expected == "change-me-to-random-string":
         return False  # 默认值不允许管理

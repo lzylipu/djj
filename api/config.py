@@ -163,9 +163,11 @@ def _load():
                 out["path"] = sval
             sources.append(out)
 
+    secret_value = os.getenv(_SKEY, server.get("secret", "djj-default-secret-change-me"))
     return {
         "port": int(os.getenv("PORT", server.get("port", 8080))),
-        "api_secret": _runtime_secret(os.getenv(_SKEY, server.get("secret", "djj-default-secret-change-me"))),
+        "api_secret": _runtime_secret(secret_value),
+        "api_secret_generated": _is_placeholder_secret(secret_value),
         "sources": sources,
         "config_file": str(CFG_PATH),
         "data_dir": str(DATA_DIR),
@@ -174,18 +176,22 @@ def _load():
 
 
 _GENERATED_SECRET = ""
+_SECRET_PLACEHOLDERS = {
+    "change-me-to-random-string", "djj-default-secret-change-me",
+    "btv-default-secret-change-me", "your-secret-key-change-me", "changeme",
+}
+
+
+def _is_placeholder_secret(value):
+    configured = str(value or "").strip()
+    return not configured or configured.lower() in _SECRET_PLACEHOLDERS
 
 
 def _runtime_secret(value):
     """示例值或空值不直接用于签名；同一次启动内重载配置也沿用同一随机值。"""
     global _GENERATED_SECRET
-    configured = str(value or "").strip()
-    placeholders = {
-        "change-me-to-random-string", "djj-default-secret-change-me",
-        "btv-default-secret-change-me", "your-secret-key-change-me", "changeme",
-    }
-    if configured and configured.lower() not in placeholders:
-        return configured
+    if not _is_placeholder_secret(value):
+        return str(value).strip()
     if not _GENERATED_SECRET:
         _GENERATED_SECRET = secrets.token_urlsafe(32)
         print("[djj] WARNING: 默认/空 API_SECRET 已替换为本次启动的随机值")
