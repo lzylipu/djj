@@ -143,7 +143,7 @@ def _load():
                     out["group"] = group
                 # 远程源模式: 302 / json / html / mp4 / text_url / auto(默认 auto)
                 mode = str(entry.get("mode", "auto")).strip().lower()
-                if mode in ("302", "json", "html", "mp4", "text_url", "auto"):
+                if mode in ("302", "json", "html", "mp4", "m3u8", "text_url", "auto"):
                     out["mode"] = mode
                 # JSON 路径(可选 dot path 如 "data.video"),不填走旧的多key兼容
                 jpath = str(entry.get("json_path", "")).strip()

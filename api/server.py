@@ -384,9 +384,29 @@ async def _ffmpeg_stream(file_path: str):
         "-f", "mp4",
         "-",
         stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
+        stderr=asyncio.subprocess.DEVNULL,
     )
     return proc
+
+
+async def _stream_ffmpeg(proc):
+    """按块输出视频；客户端断开或转码结束时，始终回收 ffmpeg。"""
+    try:
+        while True:
+            chunk = await proc.stdout.read(64 * 1024)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        if proc.returncode is None:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=2)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+        else:
+            await proc.wait()
 
 
 @app.get("/api/play")
@@ -409,12 +429,12 @@ async def api_play(token: str):
                     "-movflags", "frag_keyframe+empty_moov",
                     "-f", "mp4", "-",
                     stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
                 )
                 if ff.stdout is None:
                     return JSONResponse({"error": "ffmpeg stream unavailable"}, status_code=502)
                 return StreamingResponse(
-                    content=ff.stdout,
+                    content=_stream_ffmpeg(ff),
                     media_type="video/mp4",
                     headers={"X-HLS-Transcoded": "1"},
                 )
@@ -445,7 +465,7 @@ async def api_play(token: str):
     if codec:
         proc = await _ffmpeg_stream(file_path)
         return StreamingResponse(
-            content=proc.stdout,
+            content=_stream_ffmpeg(proc),
             media_type="video/mp4",
             headers={"X-Transcoded": codec},
         )
