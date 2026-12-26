@@ -43,11 +43,11 @@ body.desktop-mode .mobile-layout{display:none}
 .vid-name{display:block;font-size:15px;margin-bottom:3px;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .vid-status{display:block;font-size:12px;color:rgba(255,255,255,.62);text-shadow:0 1px 4px rgba(0,0,0,.5)}
 
-/* 右侧功能列：不再有整块底板，只有 PASS/循环/全部 三颗按钮各自一颗透镜 */
+/* 右侧功能列：手机三颗按钮沿用液态玻璃重构前的半透明磨砂样式（不建 WebGL 透镜） */
 .mobile-controls{position:absolute;top:50%;right:calc(12px + env(safe-area-inset-right,0px));transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:16px;z-index:10;pointer-events:auto}
-.mc-btn{background:rgba(255,255,255,.05);border:none;color:#fff;padding:8px 12px;border-radius:10px;font-size:12px;cursor:pointer;min-width:52px;text-align:center;transition:background .18s,transform .12s;text-shadow:0 1px 3px rgba(0,0,0,.55)}
-.mc-btn:active{background:rgba(255,255,255,.10);transform:scale(.95)}
-.mc-btn-accent{color:#fff;font-weight:600;background:rgba(255,255,255,.08)}
+.mc-btn{background:rgba(255,255,255,.12);border:none;color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;cursor:pointer;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);min-width:52px;text-align:center;transition:background .2s}
+.mc-btn:active{background:rgba(255,255,255,.25)}
+.mc-btn-accent{background:rgba(255,50,80,.7)}
 .mc-love{width:32px;height:32px;cursor:pointer;filter:drop-shadow(0 0 4px rgba(255,64,64,.5))}
 
 .mobile-clock{position:absolute;top:10px;left:calc(14px + env(safe-area-inset-left,0px));font-size:12px;color:rgba(255,255,255,.62);text-shadow:0 1px 4px rgba(0,0,0,.6);z-index:10;font-variant-numeric:tabular-nums;pointer-events:none}

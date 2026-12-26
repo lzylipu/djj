@@ -34,8 +34,8 @@ The finish is **WebGL refraction** (`web/js/liquidglass.js`, vendored, no third-
 
 - The stage has three layers: `#lgWall` (a real image) at the bottom, the video above it, and glass layers laid over each control using its measured DOM rect
 - **Desktop**: the video occupies the left `calc(100% - 280px)` and the 248 px glass panel sits on the wallpaper — the player must reserve that width, otherwise the lens samples pure black and turns into a grey slab
-- The panel, the favourites drawer and the three primary buttons each get their own lens; opening the drawer fades the panel and removes its lenses so two translucent layers never bleed text into each other
-- **Mobile**: no full-width plate — only the PASS / loop / source buttons get small lenses; the video fills the screen with `object-fit: cover` and the wallpaper is hidden
+- The panel, the favourites drawer and the three desktop primary buttons each get their own lens; opening the drawer fades the panel and removes its lenses so two translucent layers never bleed text into each other
+- **Mobile**: the video fills the screen with `object-fit: cover` and the wallpaper is hidden; the PASS / loop / source buttons keep their pre-liquid-glass translucent blur style (no WebGL lenses)
 
 ### Desktop / mobile layout 📐
 

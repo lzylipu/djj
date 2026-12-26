@@ -7,7 +7,8 @@ import { LiquidGlass } from "./liquidglass.js";
 // 底是「壁纸 + 视频」两层：
 //   · 桌面：视频只在左侧，右侧 248px 悬浮玻璃面板压在壁纸上，
 //     所以播放器让出 280px，否则面板采到纯黑 → 灰板。
-//   · 手机：视频铺满，只有 PASS / 循环 / 全部 三颗按钮各一颗透镜（没有底板）。
+//   · 手机：视频铺满；PASS / 循环 / 全部 三颗按钮保留原来的 CSS 磨砂样式，
+//     不再单独建 WebGL 透镜（只有收藏抽屉仍用玻璃透镜）。
 // 壁纸必须是 root 里的真 <img>，CSS 渐变采样出来是透明灰。
 // 形态跟 index.html 一致：按窗口宽高判断（不看 UA）。
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,19 +40,12 @@ import { LiquidGlass } from "./liquidglass.js";
       saturation: 0.10, chromAberration: 0.22, edgeHighlight: 0.66, specular: 0.55,
       brightness: 0.16, shadowOpacity: 0, shadowSpread: 0,
     },
-    // 手机三颗按钮：压在全屏视频上，模糊重一点才压得住画面
-    mbtn: {
-      cornerRadius: 10, blurAmount: 0.30, zRadius: 12, refraction: 1.5, tintStrength: 0.10,
-      saturation: -0.10, chromAberration: 0.12, edgeHighlight: 0.50, specular: 0.32,
-      brightness: -0.32, shadowOpacity: 0, shadowSpread: 0,
-    },
   };
 
   // ── 透镜清单：只给当前形态建，省掉无意义的 GL 画布 ──────────────────────────
-  const btnIds = isMobile
-    ? ["btnPassM", "btnModeM", "btnSourceM"]
-    : ["btnPassPC", "btnModePC", "btnSourcePC"];
-  const btnKey = isMobile ? "mbtn" : "pbtn";
+  // 手机端三颗按钮恢复旧样式，不再创建 mbtn 透镜；桌面端三颗按钮仍保留 pbtn 透镜。
+  const btnIds = isMobile ? [] : ["btnPassPC", "btnModePC", "btnSourcePC"];
+  const btnKey = "pbtn";
 
   const lenses = [];
   function addLens(key, el) {
@@ -72,7 +66,6 @@ import { LiquidGlass } from "./liquidglass.js";
 
   if (isMobile) {
     addLens("fav", E("favPanel"));
-    btnIds.forEach((id) => addLens(btnKey, E(id)));
   } else {
     addLens("panel", document.querySelector(".pc-right-panel"));
     addLens("fav", E("favPanel"));
@@ -149,8 +142,9 @@ import { LiquidGlass } from "./liquidglass.js";
   let raf = 0, last = 0;
   const FPS = 20;
   function tick(ts) {
+    if (!overVideo.length) return;
     raf = requestAnimationFrame(tick);
-    if (!overVideo.length || !video || video.paused || video.readyState < 2) return;
+    if (!video || video.paused || video.readyState < 2) return;
     if (ts - last < 1000 / FPS) return;
     last = ts;
     sync();
@@ -166,7 +160,7 @@ import { LiquidGlass } from "./liquidglass.js";
     mark();
     requestAnimationFrame(() => { sync(); mark(); });
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(tick);
+    if (overVideo.length) raf = requestAnimationFrame(tick);
     window.__ltReady = true;
   }
 
