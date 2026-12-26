@@ -1,4 +1,4 @@
-import os, yaml
+import os, secrets, yaml
 from pathlib import Path
 
 DATA_DIR = Path(os.getenv('DJJ_DATA', '/data'))
@@ -165,12 +165,33 @@ def _load():
 
     return {
         "port": int(os.getenv("PORT", server.get("port", 8080))),
-        "api_secret": os.getenv(_SKEY, server.get("secret", "djj-default-secret-change-me")),
+        "api_secret": _runtime_secret(os.getenv(_SKEY, server.get("secret", "djj-default-secret-change-me"))),
         "sources": sources,
         "config_file": str(CFG_PATH),
         "data_dir": str(DATA_DIR),
         "raw": raw,
     }
+
+
+_GENERATED_SECRET = ""
+
+
+def _runtime_secret(value):
+    """示例值或空值不直接用于签名；同一次启动内重载配置也沿用同一随机值。"""
+    global _GENERATED_SECRET
+    configured = str(value or "").strip()
+    placeholders = {
+        "change-me-to-random-string", "djj-default-secret-change-me",
+        "btv-default-secret-change-me", "your-secret-key-change-me", "changeme",
+    }
+    if configured and configured.lower() not in placeholders:
+        return configured
+    if not _GENERATED_SECRET:
+        _GENERATED_SECRET = secrets.token_urlsafe(32)
+        print("[djj] WARNING: 默认/空 API_SECRET 已替换为本次启动的随机值")
+        print(f"[djj] API_SECRET={_GENERATED_SECRET}（未写入配置；请在 config.yaml 中设置固定值，重启前妥善保存）")
+    return _GENERATED_SECRET
+
 
 CFG = _load()
 
