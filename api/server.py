@@ -19,6 +19,9 @@ app = FastAPI(title="DJJ", docs_url=None, redoc_url=None)
 WEB_DIR = Path(__file__).parent.parent / "web"
 http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
+# /api/random 整次请求里网络源的总时间预算(秒):组内多个慢源串行时不会拖到近两分钟。
+RANDOM_TOTAL_TIMEOUT = 12.0
+
 # 前端构件的版本标记：反代后面「到底是新页面还是旧页面」用这一个值就能判定。
 UI_BUILD = "2026-12-07-r3"
 
@@ -275,14 +278,32 @@ async def _fetch_one_source(name, meta):
         return None
 
 
-async def _fetch_group(group, max_attempts=None):
+async def _fetch_with_budget(name, meta, deadline):
+    """在总预算截止前尝试单个源;返回 (result, budget_hit).
+    budget_hit=True 表示这次取消是因为整次请求的总预算用完,不是源本身超时。"""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None, True
+    try:
+        return await asyncio.wait_for(_fetch_one_source(name, meta), timeout=remaining), False
+    except asyncio.TimeoutError:
+        print(f"[WARN] source='{name}' cancelled: random total budget exhausted", flush=True)
+        return None, True
+
+
+async def _fetch_group(group, max_attempts=None, deadline=None):
     """聚合分发器: 从 group 内按权重随机选未熔断源,失败自动降级到下一个,直到成功或全部失败.
     仅在整组耗尽时打 1 行 ERROR 日志,中途不打.
+    deadline 是整次 /api/random 的总截止时间,不传则用 RANDOM_TOTAL_TIMEOUT 兜底。
     """
+    if deadline is None:
+        deadline = time.monotonic() + RANDOM_TOTAL_TIMEOUT
     tried = set()
     total = 0
     t_start = time.time()
     while True:
+        if time.monotonic() >= deadline:
+            break
         name = pick_source_from_group(group, exclude=tried)
         if name is None:
             break
@@ -291,13 +312,17 @@ async def _fetch_group(group, max_attempts=None):
         meta = get_remote_meta(name) or {}
         # 单源 retry
         result = None
+        budget_hit = False
         for r_i in range(int(meta.get("retry", 1))):
-            result = await _fetch_one_source(name, meta)
-            if result:
+            result, budget_hit = await _fetch_with_budget(name, meta, deadline)
+            if result or budget_hit:
                 break
         if result:
             report_source_ok(group, name)
             return result
+        if budget_hit:
+            # 总预算用尽不是源本身的过错,不记熔断,直接收手
+            break
         report_source_fail(group, name)
         if max_attempts and total >= max_attempts:
             break
@@ -308,9 +333,10 @@ async def _fetch_group(group, max_attempts=None):
 
 @app.get("/api/random")
 async def api_random(source: str | None = None):
+    deadline = time.monotonic() + RANDOM_TOTAL_TIMEOUT
     # 1. 聚合组
     if source and is_group_source(source):
-        result = await _fetch_group(source)
+        result = await _fetch_group(source, deadline=deadline)
         if result:
             return result
         return JSONResponse({"error": "all group sources failed"}, status_code=502)
@@ -318,7 +344,7 @@ async def api_random(source: str | None = None):
     # 2. 单独远程源(配置里没标 group)
     if source and is_remote_source(source):
         meta = get_remote_meta(source) or {}
-        result = await _fetch_one_source(source, meta)
+        result, _ = await _fetch_with_budget(source, meta, deadline)
         if result:
             return result
         return JSONResponse({"error": "remote fetch failed"}, status_code=502)
@@ -342,16 +368,20 @@ async def api_random(source: str | None = None):
     group_names = [s for s in all_sources if is_group_source(s)]
     if group_names:
         chosen = random.choice(group_names)
-        result = await _fetch_group(chosen)
+        result = await _fetch_group(chosen, deadline=deadline)
         if result:
             return result
     # 3. 还不行 -> 试独立远程源
     remote_names = [s for s in all_sources if is_remote_source(s)]
     for rs in remote_names:
+        if time.monotonic() >= deadline:
+            break
         meta = get_remote_meta(rs) or {}
-        result = await _fetch_one_source(rs, meta)
+        result, budget_hit = await _fetch_with_budget(rs, meta, deadline)
         if result:
             return result
+        if budget_hit:
+            break
 
     return JSONResponse({"error": "no videos"}, status_code=404)
 
