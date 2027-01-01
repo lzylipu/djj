@@ -1,4 +1,5 @@
 import random, os, httpx, subprocess, asyncio, json, re, time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 from fastapi import FastAPI
@@ -15,7 +16,16 @@ from .scanner import (
 from fastapi import Request
 from fastapi.responses import PlainTextResponse
 
-app = FastAPI(title="DJJ", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scan_all()
+    stats = get_stats()
+    print(f"[djj] Ready: {stats['local_total']} local, {stats['remote_count']} remote, {stats['group_count']} group")
+    yield
+    await http_client.aclose()
+
+
+app = FastAPI(title="DJJ", docs_url=None, redoc_url=None, lifespan=lifespan)
 WEB_DIR = Path(__file__).parent.parent / "web"
 http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
@@ -62,18 +72,6 @@ async def diag(request: Request):
         "static_dirs": subs,
         "web_dir": str(WEB_DIR),
     })
-
-
-@app.on_event("startup")
-async def startup():
-    scan_all()
-    stats = get_stats()
-    print(f"[djj] Ready: {stats['local_total']} local, {stats['remote_count']} remote, {stats['group_count']} group")
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    await http_client.aclose()
 
 
 def _dig(obj, dotpath):
